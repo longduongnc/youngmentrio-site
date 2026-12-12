@@ -1,0 +1,87 @@
+/* Young Mentrio — design tokens for web (v1, 2026-11-29)
+   Fonts: <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+          <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap" rel="stylesheet"> */
+:root {
+  /* Brand */
+  --ym-blue: #1F4FD8;          /* primary: buttons, links, headings on light */
+  --ym-blue-hover: #1A42B8;
+  --ym-blue-soft: #E6EDFD;     /* tinted backgrounds, selected states */
+  --ym-orange: #FF6A3D;        /* CTA accent. Text on orange = --ym-night. Never orange text on white */
+  --ym-orange-hover: #F25424;
+  --ym-lime: #C8F25A;          /* highlight only (max 10%), not on partner/parent pages */
+  --ym-night: #0E1A3D;         /* dark sections, footer, body text */
+  --ym-mist: #F3F6FF;          /* alt section background */
+  --ym-white: #FFFFFF;
+
+  /* Semantic (light theme) */
+  --ym-bg: var(--ym-white);
+  --ym-bg-alt: var(--ym-mist);
+  --ym-text: var(--ym-night);
+  --ym-text-muted: #566180;
+  --ym-link: var(--ym-blue);
+  --ym-border: #DCE3F5;
+  --ym-focus: #FF6A3D;
+  --ym-success: #12805C;
+  --ym-error: #C62828;
+
+  /* Type */
+  --ym-font-display: "Lexend", "Be Vietnam Pro", system-ui, sans-serif;
+  --ym-font-body: "Plus Jakarta Sans", "Be Vietnam Pro", system-ui, sans-serif;
+  --ym-text-xs: 0.8125rem;   /* 13px caption */
+  --ym-text-sm: 0.875rem;    /* 14px */
+  --ym-text-base: 1rem;      /* 16px body */
+  --ym-text-lg: 1.125rem;    /* 18px lead, h4 */
+  --ym-text-xl: 1.5rem;      /* 24px h3 */
+  --ym-text-2xl: 2rem;       /* 32px h2 mobile */
+  --ym-text-3xl: 2.5rem;     /* 40px h2 desktop / h1 mobile */
+  --ym-text-4xl: 3.5rem;     /* 56px h1 desktop */
+  --ym-leading-tight: 1.15;
+  --ym-leading-body: 1.65;
+
+  /* Spacing (4px grid) */
+  --ym-space-1: 4px;  --ym-space-2: 8px;  --ym-space-3: 12px; --ym-space-4: 16px;
+  --ym-space-6: 24px; --ym-space-8: 32px; --ym-space-10: 40px; --ym-space-16: 64px; --ym-space-24: 96px;
+
+  /* Radius */
+  --ym-radius-sm: 6px; --ym-radius-md: 12px; --ym-radius-lg: 20px; --ym-radius-pill: 999px;
+
+  /* Shadow */
+  --ym-shadow-card: 0 1px 2px rgba(14,26,61,.06), 0 6px 20px rgba(14,26,61,.08);
+
+  /* Layout */
+  --ym-container: 1200px;
+  --ym-header-h: 72px;
+}
+
+/* Base */
+body { margin: 0; background: var(--ym-bg); color: var(--ym-text); font-family: var(--ym-font-body); font-size: var(--ym-text-base); line-height: var(--ym-leading-body); }
+h1, h2, h3, h4 { font-family: var(--ym-font-display); color: var(--ym-text); line-height: var(--ym-leading-tight); letter-spacing: -0.015em; text-wrap: balance; }
+h1 { font-size: var(--ym-text-3xl); font-weight: 700; }
+h2 { font-size: var(--ym-text-2xl); font-weight: 700; }
+h3 { font-size: var(--ym-text-xl); font-weight: 600; }
+@media (min-width: 768px) { h1 { font-size: var(--ym-text-4xl); } h2 { font-size: var(--ym-text-3xl); } }
+a { color: var(--ym-link); text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--ym-focus); outline-offset: 2px; }
+.ym-container { max-width: var(--ym-container); margin: 0 auto; padding-inline: 20px; }
+
+/* Buttons */
+.ym-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 24px; border-radius: var(--ym-radius-pill); font: 700 1rem/1 var(--ym-font-body); border: 2px solid transparent; cursor: pointer; text-decoration: none; transition: background-color .15s, border-color .15s; }
+.ym-btn--primary { background: var(--ym-blue); color: #fff; }
+.ym-btn--primary:hover { background: var(--ym-blue-hover); }
+.ym-btn--cta { background: var(--ym-orange); color: var(--ym-night); }
+.ym-btn--cta:hover { background: var(--ym-orange-hover); }
+.ym-btn--outline { background: transparent; color: var(--ym-blue); border-color: var(--ym-blue); }
+.ym-btn--outline:hover { background: var(--ym-blue-soft); }
+.ym-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Forms */
+.ym-label { display: block; font-weight: 700; font-size: var(--ym-text-sm); margin-bottom: 6px; }
+.ym-input, .ym-select, .ym-textarea { width: 100%; box-sizing: border-box; min-height: 48px; padding: 12px 14px; border: 1.5px solid var(--ym-border); border-radius: var(--ym-radius-sm); font: 400 1rem/1.4 var(--ym-font-body); color: var(--ym-text); background: #fff; }
+.ym-input:focus, .ym-select:focus, .ym-textarea:focus { border-color: var(--ym-blue); outline: 3px solid var(--ym-blue-soft); }
+.ym-input[aria-invalid="true"] { border-color: var(--ym-error); }
+.ym-help { font-size: var(--ym-text-xs); color: var(--ym-text-muted); margin-top: 6px; }
+
+/* Card, chip */
+.ym-card { background: #fff; border: 1px solid var(--ym-border); border-radius: var(--ym-radius-md); padding: 24px; box-shadow: var(--ym-shadow-card); }
+.ym-chip { display: inline-block; padding: 4px 12px; border-radius: var(--ym-radius-pill); background: var(--ym-blue-soft); color: var(--ym-blue); font-size: var(--ym-text-xs); font-weight: 700; }
+.ym-eyebrow { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ym-blue); }
