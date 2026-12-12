@@ -424,22 +424,22 @@ h2 { font-size: clamp(2rem, 4.2vw, 3.6rem); font-weight: 600; line-height: 1.06;
 .deco { position: absolute; z-index: 0; pointer-events: none; }
 /* a large, pale staircase standing on the section's floor */
 .deco-stair { --gap: clamp(8px, 1vw, 16px); right: -1vw; bottom: 0; display: flex; align-items: flex-end; gap: var(--gap); width: min(34vw, 540px); height: min(50%, 500px); }
-.deco-stair i { flex: 1; border-radius: 14px 14px 0 0; background: #EDF2FE; transform-origin: 50% 100%; }
+.deco-stair i { flex: 1; border-radius: 14px 14px 0 0; background: #DFE7FD; transform-origin: 50% 100%; }
 .deco-stair i:nth-child(1) { --n: 0; height: 36%; }
 .deco-stair i:nth-child(2) { --n: 1; height: 64%; }
 .deco-stair i:nth-child(3) { --n: 2; height: 92%; }
 /* navy section: a soft blue glow, and the staircase barely there */
-.dark { background: radial-gradient(circle at 6% 0%, rgba(31, 79, 216, .42), transparent 44%), var(--ym-night); }
+.dark { background: radial-gradient(circle at 6% 0%, rgba(31, 79, 216, .56), transparent 48%), var(--ym-night); }
 .deco-dark { right: auto; left: -1vw; }
-.deco-dark i { background: rgba(255, 255, 255, .045); }
+.deco-dark i { background: rgba(255, 255, 255, .08); }
 /* principles: a dot grid fading out of the top-right corner, and one pale ring */
-.deco-dots { top: 0; right: 0; width: min(46vw, 680px); height: 72%; background-image: radial-gradient(circle, rgba(31, 79, 216, .2) 1.6px, transparent 2.2px); background-size: 26px 26px;
-  -webkit-mask-image: radial-gradient(circle at 100% 0%, #000, transparent 70%); mask-image: radial-gradient(circle at 100% 0%, #000, transparent 70%); }
-.deco-ring { left: -16vh; bottom: -22vh; width: 58vh; aspect-ratio: 1; border: 2px solid #E3EAFC; border-radius: 50%; }
+.deco-dots { top: 0; right: 0; width: min(46vw, 680px); height: 72%; background-image: radial-gradient(circle, rgba(31, 79, 216, .34) 1.9px, transparent 2.5px); background-size: 26px 26px;
+  -webkit-mask-image: radial-gradient(circle at 100% 0%, #000, transparent 74%); mask-image: radial-gradient(circle at 100% 0%, #000, transparent 74%); }
+.deco-ring { left: -16vh; bottom: -22vh; width: 58vh; aspect-ratio: 1; border: 2.5px solid #CFDBFA; border-radius: 50%; }
 /* questions: a giant pale question mark behind the heading */
-.deco-q { left: -1vw; bottom: -.24em; font: 700 min(72vh, 44vw)/1 var(--ym-font-display); letter-spacing: -.05em; color: #EEF2FD; user-select: none; }
+.deco-q { left: -1vw; bottom: -.24em; font: 700 min(72vh, 44vw)/1 var(--ym-font-display); letter-spacing: -.05em; color: #E1E9FC; user-select: none; }
 /* contact: the logo's dot, very large and pale, with a small orange one beside it */
-.deco-orb { top: -16vh; right: -7vw; width: min(52vh, 36vw); aspect-ratio: 1; border-radius: 50%; background: #EDF2FE; }
+.deco-orb { top: -16vh; right: -7vw; width: min(52vh, 36vw); aspect-ratio: 1; border-radius: 50%; background: #DFE7FD; }
 .deco-orb b { position: absolute; left: -9%; top: 60%; width: 13%; aspect-ratio: 1; border-radius: 50%; background: var(--ym-orange); }
 @media (max-width: 599px) {
   .deco-q, .deco-dots { display: none; }
