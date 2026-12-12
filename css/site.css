@@ -29,6 +29,9 @@ h2 { font-size: clamp(2rem, 4.2vw, 3.6rem); font-weight: 600; line-height: 1.06;
   background: linear-gradient(currentColor, currentColor) 0 100% / 100% 2px no-repeat; transition: background-size .35s var(--ease), color .2s; }
 .text-link:hover { background-size: 0 2px; background-position: 100% 100%; color: var(--ym-blue); }
 
+/* Very large monitors (2K, 4K): use more of the width */
+@media (min-width: 1900px) { :root { --max: 1640px; } .hero { --ht: clamp(3rem, min(9.4vw, 15.5vh), 12rem); } }
+
 /* ---------- Header ---------- */
 .site-header { position: relative; z-index: 50; background: #fff; }   /* lives on the first screen only; the tracker takes over below */
 .site-header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 24px; height: 76px; }
@@ -46,8 +49,8 @@ h2 { font-size: clamp(2rem, 4.2vw, 3.6rem); font-weight: 600; line-height: 1.06;
 }
 
 /* ---------- Hero ---------- */
-.hero { padding-top: clamp(28px, 3.4vw, 48px); overflow: hidden; }
-.hero-title { font: 700 clamp(3rem, 9.4vw, 9.6rem)/1.02 var(--ym-font-display); letter-spacing: -.048em; color: var(--ym-night); }
+.hero { --ht: clamp(3rem, min(9.4vw, 15.5vh), 9.6rem); padding-top: clamp(28px, 3.4vw, 48px); overflow: hidden; }   /* --ht: headline size, from width and height */
+.hero-title { font: 700 var(--ht)/1.02 var(--ym-font-display); letter-spacing: -.048em; color: var(--ym-night); }
 .hero-title span { display: block; animation: line-in .9s var(--ease) both; }
 .hero-title .l2 { padding-left: clamp(.5em, 9vw, 1.35em); animation-delay: .12s; }   /* the second line steps down, like the logo */
 .hero-grid { display: grid; gap: 40px; margin-top: clamp(28px, 4vw, 52px); align-items: end; }
@@ -77,7 +80,8 @@ h2 { font-size: clamp(2rem, 4.2vw, 3.6rem); font-weight: 600; line-height: 1.06;
 @keyframes col-rise { to { clip-path: inset(0 0 0 0); } }
 @keyframes settle { from { transform: scale(1.15); } to { transform: scale(1); } }
 @keyframes drop { from { opacity: 0; transform: translateY(-70px); } to { opacity: 1; transform: none; } }
-@media (min-width: 900px) { .hero-stair { height: clamp(300px, calc(100svh - 500px), 560px); } }   /* whole composition fits the first screen */
+/* whole first screen fits: the portraits take whatever height the header, headline and gaps leave */
+@media (min-width: 900px) { .hero-stair { height: clamp(240px, calc(100svh - 76px - clamp(28px, 3.4vw, 48px) - clamp(28px, 4vw, 52px) - 2.04 * var(--ht) - 24px), 820px); } }
 @media (max-width: 599px) { .hero-stair { height: 300px; } .col span { display: none; } }
 
 /* ---------- Statement ---------- */
@@ -266,7 +270,7 @@ h2 { font-size: clamp(2rem, 4.2vw, 3.6rem); font-weight: 600; line-height: 1.06;
 .scroll-cue i { position: relative; width: 22px; height: 34px; border: 1.5px solid currentColor; border-radius: 12px; }
 .scroll-cue i::after { content: ""; position: absolute; left: 50%; top: 6px; width: 3px; height: 7px; margin-left: -1.5px; border-radius: 2px; background: var(--ym-orange); animation: cue 1.6s ease-in-out 2.4s 4 backwards; }
 @keyframes cue { 0% { opacity: 0; transform: translateY(0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(12px); } }
-@media (max-width: 899px), (max-height: 760px) { .scroll-cue { display: none; } }
+@media (max-width: 899px), (max-height: 800px) { .scroll-cue { display: none; } }
 
 /* ---------- Statement extras: the questions students bring, and the mentors' fields ---------- */
 .statement { position: relative; overflow: hidden; }
@@ -328,7 +332,7 @@ h2 { font-size: clamp(2rem, 4.2vw, 3.6rem); font-weight: 600; line-height: 1.06;
 .programs .head-split { margin-bottom: clamp(28px, 4vh, 56px); }
 .prog-grid { display: grid; gap: clamp(24px, 2.4vw, 32px) clamp(16px, 2vw, 28px); }
 @media (min-width: 640px) { .prog-grid { grid-template-columns: repeat(2, 1fr); } }
-@media (min-width: 1100px) { .prog-grid { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 900px) { .prog-grid { grid-template-columns: repeat(4, 1fr); } }
 .prog { min-width: 0; }
 .prog-art { position: relative; aspect-ratio: 16 / 10; margin-bottom: 18px; overflow: hidden; border-radius: 10px; }
 .prog-art .b { --j: 0; position: absolute; bottom: 0; width: 15%; border-radius: 7px 7px 0 0; transform-origin: 50% 100%; transition: transform .5s var(--ease); }
@@ -404,13 +408,43 @@ h2 { font-size: clamp(2rem, 4.2vw, 3.6rem); font-weight: 600; line-height: 1.06;
 
 /* ---------- Footer wordmark ---------- */
 .site-footer { overflow: hidden; }
-.foot-word { grid-column: 1 / -1; margin: 12px 0 -.2em; font: 700 clamp(3rem, 12.6vw, 13.5rem)/.9 var(--ym-font-display); letter-spacing: -.06em; white-space: nowrap; user-select: none;
+.foot-word { grid-column: 1 / -1; margin: 12px 0 -.2em; font: 700 clamp(2.2rem, 12.6vw, 13.5rem)/.9 var(--ym-font-display); letter-spacing: -.06em; white-space: nowrap; user-select: none;
   background: linear-gradient(180deg, rgba(91, 124, 240, .6), rgba(31, 79, 216, 0) 92%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 /* ---------- Menu: two columns of links on wide screens ---------- */
 @media (min-width: 900px) {
   .ov-nav { grid-template-rows: repeat(6, auto); grid-auto-flow: column; justify-content: start; column-gap: clamp(48px, 8vw, 160px); }
   .ov-nav a { font-size: clamp(1.7rem, 3.2vw, 3rem); }
+}
+
+/* ---------- Background accents for the later sections: quiet shapes taken from the logo ---------- */
+.method, .values, .faq, .dark, .contact { position: relative; overflow: hidden; }
+.method > .wrap, .values > .wrap, .faq > .wrap, .dark > .wrap, .contact > .wrap { position: relative; z-index: 1; }
+.deco { position: absolute; z-index: 0; pointer-events: none; }
+/* a large, pale staircase standing on the section's floor */
+.deco-stair { --gap: clamp(8px, 1vw, 16px); right: -1vw; bottom: 0; display: flex; align-items: flex-end; gap: var(--gap); width: min(34vw, 540px); height: min(50%, 500px); }
+.deco-stair i { flex: 1; border-radius: 14px 14px 0 0; background: #EDF2FE; transform-origin: 50% 100%; }
+.deco-stair i:nth-child(1) { --n: 0; height: 36%; }
+.deco-stair i:nth-child(2) { --n: 1; height: 64%; }
+.deco-stair i:nth-child(3) { --n: 2; height: 92%; }
+/* navy section: a soft blue glow, and the staircase barely there */
+.dark { background: radial-gradient(circle at 6% 0%, rgba(31, 79, 216, .42), transparent 44%), var(--ym-night); }
+.deco-dark { right: auto; left: -1vw; }
+.deco-dark i { background: rgba(255, 255, 255, .045); }
+/* principles: a dot grid fading out of the top-right corner, and one pale ring */
+.deco-dots { top: 0; right: 0; width: min(46vw, 680px); height: 72%; background-image: radial-gradient(circle, rgba(31, 79, 216, .2) 1.6px, transparent 2.2px); background-size: 26px 26px;
+  -webkit-mask-image: radial-gradient(circle at 100% 0%, #000, transparent 70%); mask-image: radial-gradient(circle at 100% 0%, #000, transparent 70%); }
+.deco-ring { left: -16vh; bottom: -22vh; width: 58vh; aspect-ratio: 1; border: 2px solid #E3EAFC; border-radius: 50%; }
+/* questions: a giant pale question mark behind the heading */
+.deco-q { left: -1vw; bottom: -.24em; font: 700 min(72vh, 44vw)/1 var(--ym-font-display); letter-spacing: -.05em; color: #EEF2FD; user-select: none; }
+/* contact: the logo's dot, very large and pale, with a small orange one beside it */
+.deco-orb { top: -16vh; right: -7vw; width: min(52vh, 36vw); aspect-ratio: 1; border-radius: 50%; background: #EDF2FE; }
+.deco-orb b { position: absolute; left: -9%; top: 60%; width: 13%; aspect-ratio: 1; border-radius: 50%; background: var(--ym-orange); }
+@media (max-width: 599px) {
+  .deco-q, .deco-dots { display: none; }
+  .deco-stair { width: 64vw; height: 170px; }
+  .deco-orb { top: -12vw; width: 44vw; }
+  .deco-ring { width: 70vw; left: -30vw; bottom: -30vw; }
 }
 
 /* ---------- Section stops: the page slides to each section and rests there ---------- */
@@ -441,6 +475,10 @@ main > section:first-child { scroll-snap-align: none; }
 }
 /* short laptop screens: scale type down so each stop still fits */
 @media (min-width: 900px) and (max-height: 800px) {
+  .hero-copy { padding-bottom: 0; }
+  .hero-tag { margin-bottom: 10px; }
+  .hero-lead { font-size: 1rem; line-height: 1.6; }
+  .hero .actions { margin-top: 20px; }
   h2 { font-size: clamp(1.8rem, 3.3vw, 2.9rem); }
   .audience h3 { font-size: clamp(1.4rem, 2.6vw, 2.2rem); }
   .steps h3 { font-size: clamp(1.9rem, 3.6vw, 3.2rem); }
@@ -626,6 +664,13 @@ html.menu-open { overflow: hidden; }
   .faq.in .faq-head > * { animation: rv-rise .9s var(--ease) calc(var(--i) * 120ms) backwards; }
   .faq.in .faq-list > * { animation: rv-rise .7s var(--ease) calc(.15s + var(--i) * 70ms) backwards; }
 
+  /* Background accents arrive with their section */
+  .js .method:not(.in) .deco-stair i, .js .dark:not(.in) .deco-stair i { transform: scaleY(0); }
+  .js .values:not(.in) .deco, .js .faq:not(.in) .deco-q, .js .contact:not(.in) .deco-orb { opacity: 0; }
+  .method.in .deco-stair i, .dark.in .deco-stair i { animation: rv-grow 1.2s var(--ease) calc(.15s + var(--n) * 150ms) backwards; }
+  .values.in .deco { animation: rv-fade 1.6s ease backwards; }
+  .faq.in .deco-q { animation: rv-rise 1.3s var(--ease) backwards; }
+  .contact.in .deco-orb { animation: node-in 1.1s cubic-bezier(.3, 1.3, .5, 1) backwards; }
   /* Footer wordmark rises into place */
   .js .site-footer:not(.in) .foot-word { opacity: 0; }
   .site-footer.in .foot-word { animation: rv-rise 1.2s var(--ease) .1s backwards; }
