@@ -417,6 +417,8 @@ h2 { font-size: clamp(2rem, 4.2vw, 3.6rem); font-weight: 600; line-height: 1.06;
 html { scroll-snap-type: y proximity; }
 html.paged { scroll-snap-type: none; }   /* desktop: main.js glides one section per wheel gesture instead */
 main > section { scroll-snap-align: start; }
+.site-header { scroll-snap-align: start; }            /* the first stop is the very top, header included */
+main > section:first-child { scroll-snap-align: none; }
 .site-footer { scroll-snap-align: end; }
 @media (min-width: 900px) {
   .hero { min-height: calc(100svh - 76px); }   /* with the header above it, the first stop is one screen */

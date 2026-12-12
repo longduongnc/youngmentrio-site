@@ -254,6 +254,7 @@
     var y = window.scrollY, view = window.innerHeight, dir = e.deltaY > 0 ? 1 : -1;
     var stops = Array.prototype.slice.call(document.querySelectorAll('main > section'));
     var tops = stops.map(topOf), i = 0;
+    tops[0] = 0;                                          // the first stop includes the header above the hero
     while (i < tops.length - 1 && tops[i + 1] <= y + 2) i++;
     var top = tops[i], bottom = top + stops[i].offsetHeight;
     var tall = stops[i].offsetHeight > view + 24;
