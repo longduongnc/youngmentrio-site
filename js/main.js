@@ -187,44 +187,22 @@
     });
   }
 
-  /* ---------- Mentor slider ---------- */
-  var track = document.getElementById('mentor-track');
-  var navBtns = document.querySelectorAll('.gal-btn');
-  var bar = document.querySelector('.gal-progress i');
-  var cards = track ? Array.prototype.slice.call(track.children) : [];
-  cards.forEach(function (c, i) { c.style.setProperty('--c', i % 4); });   // photos unveil one after the next
-  function trackStart() { return track.scrollLeft <= 2; }
-  function trackEnd() { return track.scrollLeft >= track.scrollWidth - track.clientWidth - 2; }
-  function pageWidth() {
-    var cs = getComputedStyle(track);
-    var gap = parseFloat(cs.columnGap) || 0;
-    var unit = cards[0].offsetWidth + gap;
-    var visible = track.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) + gap;
-    return Math.max(1, Math.floor(visible / unit)) * unit;
-  }
-  function pageTrack(dir) { track.scrollBy({ left: dir * pageWidth(), behavior: reduce ? 'auto' : 'smooth' }); }
-  function syncTrack() {
-    if (!track) return;
-    var max = track.scrollWidth - track.clientWidth;
-    var shown = max > 0 ? (track.scrollLeft + track.clientWidth) / track.scrollWidth : 1;
-    if (bar) bar.style.setProperty('--p', Math.min(1, shown).toFixed(3));
-    navBtns.forEach(function (b) { b.disabled = Number(b.dataset.dir) < 0 ? trackStart() : trackEnd(); });
-  }
-  if (track) {
-    navBtns.forEach(function (b) { b.addEventListener('click', function () { pageTrack(Number(b.dataset.dir)); }); });
-    track.addEventListener('scroll', syncTrack, { passive: true });
-    window.addEventListener('resize', syncTrack);
-    syncTrack();
-  }
-
-  // Touch screens have no hover: tap a card to show what that mentor covers
-  if (window.matchMedia('(hover: none)').matches) {
-    cards.forEach(function (m) { m.addEventListener('click', function () { m.classList.toggle('open'); }); });
-  }
+  /* ---------- Mentor gallery: one strip open at a time ---------- */
+  var strips = Array.prototype.slice.call(document.querySelectorAll('.strip'));
+  var hoverMQ = window.matchMedia('(min-width: 900px) and (hover: hover)');
+  function openStrip(el) { strips.forEach(function (s) { s.classList.toggle('is-active', s === el); }); }
+  strips.forEach(function (s) {
+    s.addEventListener('mouseenter', function () { if (hoverMQ.matches) openStrip(s); });
+    s.addEventListener('focus', function () { openStrip(s); });
+    s.addEventListener('click', function () { openStrip(s); });
+    s.addEventListener('keydown', function (e) {             // arrow keys move along the row
+      var i = strips.indexOf(s), next = e.key === 'ArrowRight' ? strips[i + 1] : e.key === 'ArrowLeft' ? strips[i - 1] : null;
+      if (next) { e.preventDefault(); next.focus(); }
+    });
+  });
 
   /* ---------- Desktop section paging ----------
      One wheel/trackpad gesture glides to the next or previous section and stops there.
-     In the mentor section, gestures first slide the mentors, then move on.
      Keyboard, links and touch scrolling are left to the browser. */
   var pagingMQ = window.matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)');
   var locked = false, waitForPause = false, lastWheel = 0, unlockTimer = null;
@@ -259,9 +237,6 @@
     var top = tops[i], bottom = top + stops[i].offsetHeight;
     var tall = stops[i].offsetHeight > view + 24;
 
-    if (track && stops[i].id === 'mentor' && Math.abs(y - top) < 3) {   // slide the mentors first
-      if ((dir > 0 && !trackEnd()) || (dir < 0 && !trackStart())) { e.preventDefault(); pageTrack(dir); hold(750); return; }
-    }
     if (dir > 0) {
       if (tall && bottom > y + view + 2) return;          // more of this section below: scroll normally
       e.preventDefault();
