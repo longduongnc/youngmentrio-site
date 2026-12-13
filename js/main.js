@@ -1,9 +1,18 @@
-// Young Mentrio: full-screen menu, tracker pill, section entrances, mentor slider,
-// desktop section paging, tap-to-open mentor cards.
+// Young Mentrio: sticky header with a bar of sections, full-screen menu, section entrances, the sliding
+// fields row, rows with arrow buttons (mentors, news), mentor profile popup, desktop section paging.
 (function () {
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var root = document.documentElement;
-  var sections = Array.prototype.slice.call(document.querySelectorAll('main > section[data-label]'));
+  var header = document.querySelector('.site-header');
+  // No news yet: hide the news section and its menu links (the stylesheet does the same without JavaScript)
+  var news = document.getElementById('tin-tuc');
+  if (news && !news.querySelector('.news-card')) {
+    news.hidden = true;
+    document.querySelectorAll('.nav-news').forEach(function (a) { a.hidden = true; });
+  }
+  var sections = Array.prototype.slice.call(document.querySelectorAll('main > section[data-label]'))
+    .filter(function (s) { return !s.hidden; });
+  function headerHeight() { return header ? header.offsetHeight : 0; }
 
   /* ---------- Stagger index (--i) and word splitting, read by the CSS entrances ---------- */
   document.querySelectorAll('[data-stagger]').forEach(function (parent) {
@@ -22,10 +31,10 @@
     });
   });
 
-  /* ---------- Full-screen menu ---------- */
+  /* ---------- Full-screen menu (phones and tablets) ---------- */
   var menu = document.getElementById('menu');
   var menuOpener = null;
-  function focusables() { return menu.querySelectorAll('a[href], button'); }
+  function focusables() { return Array.prototype.filter.call(menu.querySelectorAll('a[href], button'), function (el) { return el.getClientRects().length > 0; }); }
   function openMenu(opener) {
     menuOpener = opener || null;
     menu.classList.add('open');
@@ -53,53 +62,40 @@
   var headerMenuBtn = document.querySelector('.menu-btn');
   if (headerMenuBtn) headerMenuBtn.addEventListener('click', function () { openMenu(headerMenuBtn); });
 
-  /* ---------- Tracker: replaces the header once you leave the first screen ---------- */
-  var tracker = document.createElement('nav');
-  tracker.className = 'tracker';
-  tracker.setAttribute('aria-label', 'Vị trí trên trang');
-  tracker.innerHTML =
-    '<a class="tr-home" href="#dau-trang" aria-label="Về đầu trang"><img src="img/logo/young-mentor-icon.svg" alt="" width="24" height="24"></a>' +
-    '<span class="tr-name" aria-hidden="true"></span>' +
-    '<ol class="tr-steps"></ol>' +
-    '<button class="tr-menu" aria-label="Mở menu" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 9h14M5 15h14"/></svg></button>';
-  var steps = tracker.querySelector('.tr-steps');
-  var nameBox = tracker.querySelector('.tr-name');
+  /* ---------- Header: stays on screen; once you scroll it shows a bar with one segment per section
+     (passed ones filled, the current one orange) and underlines the menu link of the section you are in ---------- */
+  var bar = document.createElement('ol');
+  bar.className = 'hdr-steps';
+  bar.setAttribute('aria-hidden', 'true');   // a mouse shortcut: the menu links and the full-screen menu cover keyboards and screen readers
   sections.forEach(function (s) {
-    var li = document.createElement('li');
-    var a = document.createElement('a');
+    var li = document.createElement('li'), a = document.createElement('a'), tip = document.createElement('span');
     a.href = '#' + s.id;
-    a.setAttribute('aria-label', s.dataset.label);
-    var tip = document.createElement('span');
-    tip.setAttribute('aria-hidden', 'true');
+    a.tabIndex = -1;
     tip.textContent = s.dataset.label;
     a.appendChild(tip);
     li.appendChild(a);
-    steps.appendChild(li);
+    bar.appendChild(li);
   });
-  document.body.appendChild(tracker);
-  var trMenu = tracker.querySelector('.tr-menu');
-  trMenu.addEventListener('click', function () { openMenu(trMenu); });
-  var stepLinks = steps.querySelectorAll('a');
+  header.appendChild(bar);
+  var barLinks = bar.querySelectorAll('a');
+  var navLinks = document.querySelectorAll('.nav a[href^="#"]');
   var current = -1;
   function setCurrent(i) {
     if (i === current || i < 0) return;
     current = i;
-    stepLinks.forEach(function (a, k) {
+    barLinks.forEach(function (a, k) {
       a.classList.toggle('on', k === i);
       a.classList.toggle('done', k < i);
-      if (k === i) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
     });
-    var span = document.createElement('span');
-    span.textContent = sections[i].dataset.label;
-    nameBox.textContent = '';
-    nameBox.appendChild(span);
+    var id = '#' + sections[i].id;
+    navLinks.forEach(function (a) {
+      var on = a.getAttribute('href') === id;
+      a.classList.toggle('on', on);
+      if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+    });
   }
   setCurrent(0);
-  var footer = document.querySelector('.site-footer');
-  function onScroll() {
-    tracker.classList.toggle('show', window.scrollY > window.innerHeight * 0.45);
-    tracker.classList.toggle('away', !!footer && footer.getBoundingClientRect().top < window.innerHeight * 0.6);   // step aside over the footer
-  }
+  function onScroll() { header.classList.toggle('scrolled', window.scrollY > 8); }
   onScroll();
   window.addEventListener('scroll', onScroll, { passive: true });
   if ('IntersectionObserver' in window) {
@@ -139,7 +135,7 @@
     revealEls.forEach(reveal);
   }
 
-  /* ---------- Statement: questions drift with the mouse, the fields band slides with the scroll ---------- */
+  /* ---------- Statement: the questions drift with the mouse ---------- */
   var statement = document.querySelector('.statement');
   if (statement && !reduce && window.matchMedia('(pointer: fine)').matches) {
     var mRaf = 0, mx = 0, my = 0;
@@ -158,19 +154,45 @@
       statement.style.setProperty('--my', 0);
     });
   }
-  var fieldTracks = document.querySelectorAll('.fields-track');
-  if (fieldTracks.length && !reduce) {
-    var fRaf = 0;
-    var moveFields = function () {
-      fRaf = 0;
-      fieldTracks.forEach(function (t) {
-        var r = t.closest('section').getBoundingClientRect();
-        if (r.bottom < -200 || r.top > window.innerHeight + 200) return;
-        t.style.setProperty('--shift', (r.top * 0.45 - 120).toFixed(1) + 'px');
-      });
+
+  /* ---------- Nguyên tắc: dots in the top-right corner ripple outward like waves on water.
+     Drawn only while the section is on screen; one still frame for visitors who turn motion off. ---------- */
+  var dots = document.querySelector('canvas.deco-dots');
+  if (dots && dots.getContext) {
+    var dctx = dots.getContext('2d'), dW = 0, dH = 0, dRaf = 0, dOn = false, dT0 = performance.now();
+    var sizeDots = function () {
+      var r = Math.min(2, window.devicePixelRatio || 1);
+      dW = dots.clientWidth; dH = dots.clientHeight;
+      dots.width = Math.round(dW * r); dots.height = Math.round(dH * r);
+      dctx.setTransform(r, 0, 0, r, 0, 0);
     };
-    window.addEventListener('scroll', function () { if (!fRaf) fRaf = requestAnimationFrame(moveFields); }, { passive: true });
-    moveFields();
+    var drawDots = function (now) {
+      dRaf = 0;
+      if (!dW || !dH) return;
+      var t = reduce ? 0 : (now - dT0) / 1000, gap = 26;
+      dctx.clearRect(0, 0, dW, dH);
+      dctx.fillStyle = '#1F4FD8';
+      for (var y = gap / 2; y < dH; y += gap) {
+        for (var x = gap / 2; x < dW; x += gap) {
+          var s = Math.sin(Math.sqrt((dW - x) * (dW - x) + y * y) / 46 - t * 1.5);   // a ripple moving out from the corner
+          dctx.globalAlpha = .22 + .17 * (s + 1);
+          dctx.beginPath();
+          dctx.arc(x, y + s * 3, 1.5 + .7 * (s + 1), 0, 6.2832);
+          dctx.fill();
+        }
+      }
+      if (dOn && !reduce) dRaf = requestAnimationFrame(drawDots);
+    };
+    sizeDots();
+    drawDots(performance.now());
+    window.addEventListener('resize', function () { sizeDots(); if (!dRaf) drawDots(performance.now()); });
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (entries) {
+        dOn = entries[0].isIntersecting;
+        if (dOn && !dRaf && !reduce) dRaf = requestAnimationFrame(drawDots);
+        if (!dOn && dRaf) { cancelAnimationFrame(dRaf); dRaf = 0; }
+      }).observe(dots);
+    }
   }
 
   /* ---------- Mô hình: hovering a party in the list or the diagram highlights it in both ---------- */
@@ -187,23 +209,117 @@
     });
   }
 
-  /* ---------- Mentor gallery: one strip open at a time ---------- */
-  var strips = Array.prototype.slice.call(document.querySelectorAll('.strip'));
-  var hoverMQ = window.matchMedia('(min-width: 900px) and (hover: hover)');
-  function openStrip(el) { strips.forEach(function (s) { s.classList.toggle('is-active', s === el); }); }
-  strips.forEach(function (s) {
-    s.addEventListener('mouseenter', function () { if (hoverMQ.matches) openStrip(s); });
-    s.addEventListener('focus', function () { openStrip(s); });
-    s.addEventListener('click', function () { openStrip(s); });
-    s.addEventListener('keydown', function (e) {             // arrow keys move along the row
-      var i = strips.indexOf(s), next = e.key === 'ArrowRight' ? strips[i + 1] : e.key === 'ArrowLeft' ? strips[i - 1] : null;
-      if (next) { e.preventDefault(); next.focus(); }
+  /* ---------- Rails (the mentors, the news): an arrow moves the row and it stops on a whole item.
+     data-step="page" rows move exactly one screenful (the next set of whole cards), others about three
+     quarters. An arrow turns off at its end; both hide when everything already fits. ---------- */
+  document.querySelectorAll('.rail').forEach(function (rail) {
+    var track = rail.querySelector('.rail-track');
+    var btns = rail.querySelectorAll('.rail-btn');
+    if (!track) return;
+    function update() {
+      var max = track.scrollWidth - track.clientWidth, x = Math.abs(track.scrollLeft);
+      rail.classList.toggle('static', max < 4);
+      rail.classList.toggle('at-start', x < 4);
+      rail.classList.toggle('at-end', x > max - 4);
+      btns.forEach(function (b) {
+        var off = Number(b.dataset.dir) < 0 ? x < 4 : x > max - 4;
+        b.setAttribute('aria-disabled', off ? 'true' : 'false');   // not "disabled", so keyboard focus stays on the button
+      });
+    }
+    btns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (b.getAttribute('aria-disabled') === 'true') return;
+        var step = rail.dataset.step === 'page'
+          ? track.clientWidth + (parseFloat(getComputedStyle(track).columnGap) || 0)
+          : Math.max(track.clientWidth * 0.75, 120);
+        track.scrollBy({ left: Number(b.dataset.dir) * step, behavior: reduce ? 'auto' : 'smooth' });
+      });
     });
+    var raf = 0;
+    track.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(function () { raf = 0; update(); }); }, { passive: true });
+    window.addEventListener('resize', update);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(update);
+    update();
   });
 
+  /* ---------- Fields row: a copy follows the list, so the slow slide (css/site.css) loops without a jump ---------- */
+  var fieldsTrack = document.querySelector('.fields-track');
+  if (fieldsTrack && fieldsTrack.children.length) {
+    Array.prototype.slice.call(fieldsTrack.children).forEach(function (li) {
+      var copy = li.cloneNode(true);
+      copy.setAttribute('aria-hidden', 'true');
+      fieldsTrack.appendChild(copy);
+    });
+    fieldsTrack.parentNode.classList.add('loop');
+  }
+
+  /* ---------- Mentor profile popup: "Xem hồ sơ" (or a hero portrait) opens the mentor's poster;
+     arrows, arrow keys or a swipe move to the next mentor; Esc, the close button or the backdrop close it ---------- */
+  var dlg = document.getElementById('ho-so');
+  var mores = Array.prototype.slice.call(document.querySelectorAll('.m-more'));
+  if (dlg && mores.length && typeof dlg.showModal === 'function') {
+    var poster = dlg.querySelector('.md-poster'), count = dlg.querySelector('.md-count'), title = dlg.querySelector('#md-title');
+    var people = mores.map(function (b) {
+      return { slug: b.dataset.mentor, name: b.closest('.m-card').querySelector('h3').textContent, alt: b.dataset.alt || '' };
+    });
+    var at = 0, opener = null;
+    var srcOf = function (i) { return 'img/mentors/poster/' + people[i].slug + '.webp'; };
+    var wrap = function (i) { return (i + people.length) % people.length; };
+    var show = function (i, dir) {
+      at = wrap(i);
+      poster.src = srcOf(at);
+      poster.alt = people[at].alt;
+      title.textContent = 'Hồ sơ mentor ' + people[at].name;
+      count.textContent = (at + 1) + ' / ' + people.length;
+      if (dir) {
+        poster.style.setProperty('--dir', dir);
+        poster.classList.remove('swap');
+        void poster.offsetWidth;                 // restart the slide-in
+        poster.classList.add('swap');
+      }
+      [wrap(at + 1), wrap(at - 1)].forEach(function (k) { new Image().src = srcOf(k); });   // have the neighbours ready
+    };
+    var openMentor = function (slug, from) {
+      var i = 0;
+      people.forEach(function (p, k) { if (p.slug === slug) i = k; });
+      opener = from || null;
+      show(i);
+      root.classList.add('modal-open');
+      dlg.showModal();
+    };
+    dlg.addEventListener('close', function () {
+      root.classList.remove('modal-open');
+      if (opener) opener.focus();
+    });
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });   // a click on the dimmed backdrop
+    dlg.querySelector('.md-close').addEventListener('click', function () { dlg.close(); });
+    dlg.querySelector('.md-prev').addEventListener('click', function () { show(at - 1, -1); });
+    dlg.querySelector('.md-next').addEventListener('click', function () { show(at + 1, 1); });
+    dlg.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight') { e.preventDefault(); show(at + 1, 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); show(at - 1, -1); }
+    });
+    var sx = null;
+    poster.addEventListener('pointerdown', function (e) { sx = e.clientX; });
+    poster.addEventListener('pointerup', function (e) {
+      if (sx === null) return;
+      var dx = e.clientX - sx;
+      sx = null;
+      if (Math.abs(dx) > 50) show(at + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+    });
+    poster.addEventListener('dragstart', function (e) { e.preventDefault(); });
+    // the whole card opens the poster, not only its "Xem hồ sơ" button (which keyboards use)
+    mores.forEach(function (b) {
+      b.closest('.m-card').addEventListener('click', function () { openMentor(b.dataset.mentor, b); });
+    });
+    document.querySelectorAll('.col[data-mentor]').forEach(function (a) {
+      a.addEventListener('click', function (e) { e.preventDefault(); openMentor(a.dataset.mentor, a); });
+    });
+  }
+
   /* ---------- Desktop section paging ----------
-     One wheel/trackpad gesture glides to the next or previous section and stops there.
-     Keyboard, links and touch scrolling are left to the browser. */
+     One wheel/trackpad gesture glides to the next or previous section and stops there, just below the header.
+     A section taller than the screen scrolls normally until its end. Keyboard, links and touch are left to the browser. */
   var pagingMQ = window.matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)');
   var locked = false, waitForPause = false, lastWheel = 0, unlockTimer = null;
   function syncPaging() { root.classList.toggle('paged', pagingMQ.matches); }
@@ -222,6 +338,7 @@
   }
   window.addEventListener('wheel', function (e) {
     if (!pagingMQ.matches || e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX) || menu.classList.contains('open')) return;
+    if (dlg && dlg.open) { e.preventDefault(); return; }        // the page stays put behind the profile popup
     var now = Date.now(), gap = now - lastWheel;
     lastWheel = now;
     if (locked) { e.preventDefault(); return; }
@@ -229,23 +346,25 @@
       if (gap < 160) { e.preventDefault(); return; }
       waitForPause = false;
     }
-    var y = window.scrollY, view = window.innerHeight, dir = e.deltaY > 0 ? 1 : -1;
-    var stops = Array.prototype.slice.call(document.querySelectorAll('main > section'));
-    var tops = stops.map(topOf), i = 0;
-    tops[0] = 0;                                          // the first stop includes the header above the hero
+    var y = window.scrollY, view = window.innerHeight, H = headerHeight(), dir = e.deltaY > 0 ? 1 : -1;
+    var tops = sections.map(function (s) { return topOf(s) - H; }), i = 0;   // a section's stop: its top edge just under the header
+    tops[0] = 0;
     while (i < tops.length - 1 && tops[i + 1] <= y + 2) i++;
-    var top = tops[i], bottom = top + stops[i].offsetHeight;
-    var tall = stops[i].offsetHeight > view + 24;
+    var s = sections[i], start = tops[i], end = topOf(s) + s.offsetHeight;
+    var tall = s.offsetHeight > view - H + 24;
 
     if (dir > 0) {
-      if (tall && bottom > y + view + 2) return;          // more of this section below: scroll normally
+      if (tall && end > y + view + 2) return;             // more of this section below: scroll normally
       e.preventDefault();
       glideTo(i + 1 < tops.length ? tops[i + 1] : root.scrollHeight);
     } else {
-      if (tall && y > top + 2) return;                    // inside a tall section: scroll normally
+      if (tall && y > start + 2) return;                  // inside a tall section: scroll normally
       e.preventDefault();
-      if (y > top + 2) glideTo(top);
-      else if (i > 0) glideTo(stops[i - 1].offsetHeight > view + 24 ? top - view : tops[i - 1]);
+      if (y > start + 2) glideTo(start);
+      else if (i > 0) {
+        var prev = sections[i - 1];
+        glideTo(prev.offsetHeight > view - H + 24 ? topOf(prev) + prev.offsetHeight - view : tops[i - 1]);
+      }
     }
   }, { passive: false });
 })();
