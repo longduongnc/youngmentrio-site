@@ -1,5 +1,5 @@
 // Young Mentrio: sticky header with a bar of sections, full-screen menu, section entrances, the sliding
-// fields row, rows with arrow buttons (mentors, news), mentor profile popup, desktop section paging.
+// fields row, rows with arrow buttons (mentors, news), mentor profile popup, booking form, desktop section paging.
 (function () {
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var root = document.documentElement;
@@ -9,6 +9,13 @@
   if (news && !news.querySelector('.news-card')) {
     news.hidden = true;
     document.querySelectorAll('.nav-news').forEach(function (a) { a.hidden = true; });
+  }
+  // The booking form has no address yet (its action is empty): hide the booking section and every link to it
+  var bookForm = document.querySelector('.book-form');
+  if (bookForm && !bookForm.getAttribute('action')) {
+    bookForm.closest('section').hidden = true;
+    document.querySelectorAll('.nav-book').forEach(function (a) { a.hidden = true; });
+    bookForm = null;
   }
   var sections = Array.prototype.slice.call(document.querySelectorAll('main > section[data-label]'))
     .filter(function (s) { return !s.hidden; });
@@ -314,6 +321,432 @@
     });
     document.querySelectorAll('.col[data-mentor]').forEach(function (a) {
       a.addEventListener('click', function (e) { e.preventDefault(); openMentor(a.dataset.mentor, a); });
+    });
+    // "Đặt lịch": close the popup, go to the booking form with this mentor already chosen
+    var bookBtn = dlg.querySelector('.md-book');
+    var mentorSelect = document.getElementById('bf-mentor');
+    if (bookBtn && bookForm && mentorSelect) {
+      bookBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        mentorSelect.value = people[at].name;
+        mentorSelect.dispatchEvent(new Event('change'));   // the sentence's blank resizes to the name
+        opener = null;                                   // stay at the form, don't jump back to the card
+        dlg.close();
+        document.getElementById('dat-lich').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
+        if (window.matchMedia('(pointer: fine)').matches) {   // keyboards and mice continue in the form; phones don't get a keyboard popping up
+          setTimeout(function () {
+            var empty = Array.prototype.filter.call(bookForm.querySelectorAll('[required]'), function (f) { return !f.value; })[0] || mentorSelect;
+            (document.getElementById(empty.id + '-btn') || empty).focus({ preventScroll: true });   // a list is reached through its button
+          }, reduce ? 0 : 700);
+        }
+      });
+    }
+  }
+
+  /* ---------- Đặt lịch: the form posts to the Google Apps Script web app named in its action, which emails the
+     request and saves it in a Google Sheet. Without JavaScript the browser posts the form itself. ---------- */
+  if (bookForm) {
+    var started = Date.now();
+    var bfBody = bookForm.querySelector('.bf-body'), bfDone = bookForm.querySelector('.bf-done');
+    var bfSend = bookForm.querySelector('.bf-send'), bfStatus = bookForm.querySelector('.bf-status');
+    var two = function (n) { return (n < 10 ? '0' : '') + n; };
+    var now = new Date();
+    bookForm.elements.date.min = now.getFullYear() + '-' + two(now.getMonth() + 1) + '-' + two(now.getDate());
+    // Each blank in the sentence is as wide as what it shows: the chosen option, the typed name or its placeholder.
+    var sentence = bookForm.querySelector('.bf-sentence');
+    var meter = document.createElement('span');
+    meter.className = 'bf-meter';
+    meter.setAttribute('aria-hidden', 'true');
+    sentence.appendChild(meter);
+    var blanks = Array.prototype.slice.call(sentence.querySelectorAll('.bf-in input:not([type="date"])'));
+    var fitBlank = function (el) {
+      var shown = el.tagName === 'SELECT' ? (el.options[el.selectedIndex] || {}).text : (el.value || el.placeholder);
+      meter.textContent = shown || ' ';
+      var w = Math.min(Math.ceil(meter.getBoundingClientRect().width), sentence.clientWidth - 40);   // a very long name stays on screen
+      meter.textContent = '';                                   // an empty meter takes no room
+      el.style.width = 'calc(' + w + 'px + ' + (el.tagName === 'SELECT' ? '1.1em' : '.2em') + ')';
+    };
+    // the question box is one line and grows as the student writes
+    var topic = bookForm.elements.topic;
+    var growTopic = function () {
+      topic.style.height = 'auto';
+      topic.style.height = topic.scrollHeight + 2 + 'px';
+      topic.style.overflowY = topic.scrollHeight > topic.clientHeight + 2 ? 'auto' : 'hidden';
+    };
+    topic.addEventListener('input', growTopic);
+    /* The choices in the sentence. Each native <select> stays in place, hidden: it is what the form sends and what
+       works without JavaScript. A button in the sentence stands in for it and opens a list styled like the site
+       (mentors with their face and role). Keyboard: arrows, Home/End, Enter or Space to choose, Esc to close,
+       letters to jump to a choice. */
+    var pickers = [];
+    var placeNear = function (panel, anchor) {   // under the choice, or above it when there is more room there; never off screen
+      var s = sentence.getBoundingClientRect(), r = anchor.getBoundingClientRect();
+      var vw = document.documentElement.clientWidth, w = panel.offsetWidth, h = panel.offsetHeight;
+      var below = window.innerHeight - r.bottom, above = r.top - headerHeight();
+      var up = below < h + 16 && above > below;
+      panel.style.left = (Math.max(12, Math.min(r.left, vw - 12 - w)) - s.left) + 'px';
+      panel.style.top = (up ? r.top - s.top - h - 8 : r.bottom - s.top + 8) + 'px';
+      panel.classList.toggle('up', up);
+    };
+    var fold = function (t) { return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase(); };
+    Array.prototype.forEach.call(sentence.querySelectorAll('.bf-in select'), function (sel) {
+      var wrap = sel.parentNode, labelId = sel.getAttribute('aria-labelledby');
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'bf-pick';
+      btn.id = sel.id + '-btn';
+      btn.setAttribute('role', 'combobox');
+      btn.setAttribute('aria-haspopup', 'listbox');
+      btn.setAttribute('aria-expanded', 'false');
+      btn.setAttribute('aria-controls', sel.id + '-list');
+      btn.setAttribute('aria-labelledby', labelId);
+      var list = document.createElement('ul');
+      list.id = sel.id + '-list';
+      list.className = 'bf-list' + (sel.id === 'bf-mentor' ? ' bf-list-people' : '');
+      list.setAttribute('role', 'listbox');
+      list.setAttribute('aria-labelledby', labelId);
+      list.hidden = true;
+      var items = [];
+      Array.prototype.forEach.call(sel.options, function (o, k) {
+        if (!o.value) return;                                   // "chọn ..." is the prompt, not a choice
+        var li = document.createElement('li');
+        li.id = sel.id + '-o' + k;
+        li.setAttribute('role', 'option');
+        li.dataset.index = k;
+        li.dataset.key = fold(o.dataset.title || o.text);
+        if (o.dataset.face || o.dataset.title) {
+          var pic;
+          if (o.dataset.face) { pic = document.createElement('img'); pic.src = o.dataset.face; pic.alt = ''; pic.width = 40; pic.height = 40; pic.loading = 'lazy'; }
+          else { pic = document.createElement('i'); pic.className = 'bf-opt-q'; pic.textContent = '?'; li.className = 'sep'; }
+          var txt = document.createElement('span'), b = document.createElement('b'), note = document.createElement('small');
+          txt.className = 'bf-opt-text';
+          b.textContent = o.dataset.title || o.text;
+          note.textContent = o.dataset.role || o.dataset.note || '';
+          txt.appendChild(b);
+          if (note.textContent) txt.appendChild(note);
+          li.appendChild(pic);
+          li.appendChild(txt);
+        } else {
+          li.textContent = o.text;
+        }
+        list.appendChild(li);
+        items.push(li);
+      });
+      sel.classList.add('bf-native');
+      sel.tabIndex = -1;
+      sel.setAttribute('aria-hidden', 'true');
+      wrap.insertBefore(btn, sel.nextSibling);
+      sentence.appendChild(list);
+
+      var active = -1, typed = '', typedAt = 0;
+      var setActive = function (i) {
+        if (!items.length) return;
+        if (active >= 0) items[active].classList.remove('active');
+        active = Math.max(0, Math.min(items.length - 1, i));
+        var li = items[active];
+        li.classList.add('active');
+        btn.setAttribute('aria-activedescendant', li.id);
+        if (li.offsetTop < list.scrollTop) list.scrollTop = li.offsetTop - 6;
+        else if (li.offsetTop + li.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = li.offsetTop + li.offsetHeight - list.clientHeight + 6;
+      };
+      var current = function () { for (var i = 0; i < items.length; i++) if (+items[i].dataset.index === sel.selectedIndex) return i; return -1; };
+      var sync = function () {
+        var o = sel.options[sel.selectedIndex];
+        btn.textContent = o ? o.text : '';
+        btn.classList.toggle('empty', !(o && o.value));
+        if (o && o.value) {
+          wrap.classList.remove('bad');
+          if (bfStatus.dataset.kind === 'missing') { bfStatus.textContent = ''; bfStatus.classList.remove('err'); delete bfStatus.dataset.kind; }
+        }
+        items.forEach(function (li) { li.setAttribute('aria-selected', +li.dataset.index === sel.selectedIndex ? 'true' : 'false'); });
+      };
+      var close = function () {
+        if (list.hidden) return;
+        list.hidden = true;
+        btn.setAttribute('aria-expanded', 'false');
+        btn.removeAttribute('aria-activedescendant');
+        wrap.classList.remove('open');
+      };
+      var open = function (at, byPointer) {
+        pickers.forEach(function (p) { if (p.close !== close) p.close(); });
+        list.hidden = false;
+        btn.setAttribute('aria-expanded', 'true');
+        wrap.classList.add('open');
+        placeNear(list, btn);
+        var cur = current();
+        if (byPointer) {   // opened by tap or click: no row lit up until the pointer or a key moves; show the current choice
+          if (active >= 0) items[active].classList.remove('active');
+          active = -1;
+          btn.removeAttribute('aria-activedescendant');
+          list.scrollTop = cur >= 0 ? items[cur].offsetTop - 6 : 0;
+        } else {
+          setActive(at != null ? at : (cur >= 0 ? cur : 0));
+        }
+      };
+      var step = function (d) { setActive(active < 0 ? Math.max(current(), 0) : active + d); };
+      var choose = function (i, keepFocus) {
+        sel.selectedIndex = +items[i].dataset.index;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        close();
+        if (keepFocus !== false) btn.focus();
+      };
+      var jump = function (ch) {   // typing letters jumps to the first choice that starts with them
+        var now = Date.now();
+        typed = (now - typedAt > 700 ? '' : typed) + fold(ch);
+        typedAt = now;
+        var from = typed.length > 1 ? active : active + 1;
+        for (var n = 0; n < items.length; n++) {
+          var k = (Math.max(from, 0) + n) % items.length;
+          if (items[k].dataset.key.indexOf(typed) === 0) return k;
+        }
+        return -1;
+      };
+      btn.addEventListener('click', function () { if (list.hidden) open(null, true); else close(); });
+      btn.addEventListener('keydown', function (e) {
+        var isOpen = !list.hidden, k = e.key;
+        if (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && k !== ' ') {
+          var hit = jump(k);
+          if (hit >= 0) { if (isOpen) setActive(hit); else open(hit); }
+          e.preventDefault();
+          return;
+        }
+        if (!isOpen) {
+          if (k === 'ArrowDown' || k === 'ArrowUp' || k === 'Enter' || k === ' ') { e.preventDefault(); open(); }
+          else if (k === 'Home') { e.preventDefault(); open(0); }
+          else if (k === 'End') { e.preventDefault(); open(items.length - 1); }
+          return;
+        }
+        if (k === 'ArrowDown') { e.preventDefault(); step(1); }
+        else if (k === 'ArrowUp') { e.preventDefault(); step(-1); }
+        else if (k === 'Home') { e.preventDefault(); setActive(0); }
+        else if (k === 'End') { e.preventDefault(); setActive(items.length - 1); }
+        else if (k === 'PageDown') { e.preventDefault(); step(5); }
+        else if (k === 'PageUp') { e.preventDefault(); step(-5); }
+        else if (k === 'Enter' || k === ' ') { e.preventDefault(); if (active >= 0) choose(active); else close(); }
+        else if (k === 'Escape') { e.preventDefault(); close(); }
+        else if (k === 'Tab') { if (active >= 0) choose(active, false); else close(); }
+      });
+      btn.addEventListener('blur', function () { setTimeout(function () { if (!list.contains(document.activeElement)) close(); }, 0); });
+      list.addEventListener('mousedown', function (e) { e.preventDefault(); });   // keep focus on the button
+      list.addEventListener('click', function (e) { var li = e.target.closest('li'); if (li) choose(items.indexOf(li)); });
+      list.addEventListener('mousemove', function (e) { var li = e.target.closest('li'); if (li && items.indexOf(li) !== active) setActive(items.indexOf(li)); });
+      sel.addEventListener('change', sync);
+      sel.addEventListener('invalid', function (e) { e.preventDefault(); wrap.classList.add('bad'); });
+      sync();
+      pickers.push({ sel: sel, btn: btn, wrap: wrap, list: list, close: close, sync: sync });
+    });
+    /* The day. The native date box stays, hidden, for the form; a button in the sentence opens a calendar in the
+       site's style. Weeks start on Monday; days before today (or over a year away) can't be picked. Keyboard: arrows
+       move a day or a week, Page Up/Down a month, Home/End to the week's start/end, Enter to choose, Esc to close. */
+    (function () {
+      var input = bookForm.elements.date, wrap = input.parentNode, labelId = input.getAttribute('aria-labelledby');
+      var DAYS = ['Chủ nhật', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy'];
+      var iso = function (d) { return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); };
+      var parse = function (s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; };
+      var first = function (d) { return new Date(d.getFullYear(), d.getMonth(), 1); };
+      var today = new Date(); today.setHours(0, 0, 0, 0);
+      var lastDay = new Date(today.getFullYear() + 1, today.getMonth(), today.getDate());
+      var clamp = function (d) { return d < today ? new Date(today) : d > lastDay ? new Date(lastDay) : d; };
+      var said = function (d) { var w = DAYS[d.getDay()]; return w.charAt(0).toUpperCase() + w.slice(1) + ', ' + d.getDate() + ' tháng ' + (d.getMonth() + 1) + ' năm ' + d.getFullYear(); };
+      var short = function (d) { return DAYS[d.getDay()] + ' ' + d.getDate() + '/' + (d.getMonth() + 1) + (d.getFullYear() !== today.getFullYear() ? '/' + d.getFullYear() : ''); };
+      var arrow = function (path) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg>'; };
+
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'bf-pick';
+      btn.id = 'bf-date-btn';
+      btn.setAttribute('aria-haspopup', 'dialog');
+      btn.setAttribute('aria-expanded', 'false');
+      btn.setAttribute('aria-controls', 'bf-date-cal');
+      btn.setAttribute('aria-labelledby', labelId + ' bf-date-btn');
+      var cal = document.createElement('div');
+      cal.id = 'bf-date-cal';
+      cal.className = 'bf-cal';
+      cal.setAttribute('role', 'dialog');
+      cal.setAttribute('aria-label', 'Chọn ngày muốn gặp');
+      cal.hidden = true;
+      cal.innerHTML = '<div class="bf-cal-top"><button type="button" class="bf-cal-nav" data-step="-1" aria-label="Tháng trước">' + arrow('M15 5l-7 7 7 7') + '</button>' +
+        '<p class="bf-cal-title" aria-live="polite"></p><button type="button" class="bf-cal-nav" data-step="1" aria-label="Tháng sau">' + arrow('M9 5l7 7-7 7') + '</button></div>' +
+        '<table class="bf-cal-grid" role="grid"><thead><tr>' +
+        [['T2', 'Thứ Hai'], ['T3', 'Thứ Ba'], ['T4', 'Thứ Tư'], ['T5', 'Thứ Năm'], ['T6', 'Thứ Sáu'], ['T7', 'Thứ Bảy'], ['CN', 'Chủ nhật']]
+          .map(function (d) { return '<th scope="col"><abbr title="' + d[1] + '">' + d[0] + '</abbr></th>'; }).join('') +
+        '</tr></thead><tbody></tbody></table>';
+      input.classList.add('bf-native');
+      input.tabIndex = -1;
+      input.setAttribute('aria-hidden', 'true');
+      wrap.classList.add('has-pick');
+      wrap.insertBefore(btn, input.nextSibling);
+      sentence.appendChild(cal);
+      var title = cal.querySelector('.bf-cal-title'), body = cal.querySelector('tbody'), navs = cal.querySelectorAll('.bf-cal-nav');
+      var view = first(today), focusDay = today;
+
+      var render = function () {
+        title.textContent = 'Tháng ' + (view.getMonth() + 1) + ', ' + view.getFullYear();
+        navs[0].disabled = +view <= +first(today);
+        navs[1].disabled = +view >= +first(lastDay);
+        var chosen = parse(input.value), rows = '';
+        var start = new Date(view.getFullYear(), view.getMonth(), 1 - (view.getDay() + 6) % 7);   // the Monday on or before the 1st
+        for (var n = 0; n < 42; n++) {                                                         // always six weeks: the calendar keeps its size
+          var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + n);
+          var cls = (d.getMonth() !== view.getMonth() ? ' out' : '') + (+d === +today ? ' today' : '') + (chosen && +d === +chosen ? ' on' : '');
+          if (n % 7 === 0) rows += '<tr>';
+          rows += '<td role="gridcell"' + (chosen && +d === +chosen ? ' aria-selected="true"' : '') + '><button type="button" tabindex="-1" data-iso="' + iso(d) + '"' +
+            (cls ? ' class="' + cls.trim() + '"' : '') + (d < today || d > lastDay ? ' aria-disabled="true"' : '') + ' aria-label="' + said(d) + '">' + d.getDate() + '</button></td>';
+          if (n % 7 === 6) rows += '</tr>';
+        }
+        body.innerHTML = rows;
+        var f = body.querySelector('[data-iso="' + iso(focusDay) + '"]');
+        if (f) f.tabIndex = 0;
+      };
+      var dayButton = function () { return body.querySelector('[data-iso="' + iso(focusDay) + '"]'); };
+      var moveTo = function (d) {
+        focusDay = clamp(d);
+        if (+first(focusDay) !== +view) view = first(focusDay);
+        render();
+        dayButton().focus();
+      };
+      var close = function (refocus) {
+        if (cal.hidden) return;
+        cal.hidden = true;
+        btn.setAttribute('aria-expanded', 'false');
+        wrap.classList.remove('open');
+        if (refocus) btn.focus();
+      };
+      var open = function () {
+        pickers.forEach(function (p) { if (p.sel !== input) p.close(); });
+        var chosen = parse(input.value);
+        focusDay = clamp(chosen || today);
+        view = first(focusDay);
+        render();
+        cal.hidden = false;
+        btn.setAttribute('aria-expanded', 'true');
+        wrap.classList.add('open');
+        placeNear(cal, btn);
+        dayButton().focus({ preventScroll: true });
+      };
+      var sync = function () {
+        var chosen = parse(input.value);
+        btn.textContent = chosen ? short(chosen) : 'chọn ngày';
+        btn.classList.toggle('empty', !chosen);
+        if (chosen) {
+          wrap.classList.remove('bad');
+          if (bfStatus.dataset.kind === 'missing') { bfStatus.textContent = ''; bfStatus.classList.remove('err'); delete bfStatus.dataset.kind; }
+        }
+      };
+      var choose = function (d) {
+        input.value = iso(d);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        close(true);
+      };
+      btn.addEventListener('click', function () { if (cal.hidden) open(); else close(); });
+      btn.addEventListener('keydown', function (e) { if (e.key === 'ArrowDown' && cal.hidden) { e.preventDefault(); open(); } });
+      cal.addEventListener('click', function (e) {
+        var nav = e.target.closest('.bf-cal-nav'), day = e.target.closest('[data-iso]');
+        if (nav && !nav.disabled) {
+          var step = +nav.dataset.step;
+          view = new Date(view.getFullYear(), view.getMonth() + step, 1);
+          focusDay = clamp(new Date(view.getFullYear(), view.getMonth(), Math.min(focusDay.getDate(), new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate())));
+          render();
+          if (nav.disabled) (dayButton() || navs[step > 0 ? 0 : 1]).focus();   // the button just switched off: keep focus in the calendar
+        } else if (day && day.getAttribute('aria-disabled') !== 'true') {
+          choose(parse(day.dataset.iso));
+        }
+      });
+      cal.addEventListener('keydown', function (e) {
+        var k = e.key;
+        if (k === 'Escape') { e.preventDefault(); close(true); return; }
+        if (k === 'Tab') {   // stay inside the calendar: previous month, next month, the day
+          var stops = [navs[0], navs[1], dayButton()].filter(function (el) { return el && !el.disabled; });
+          var at = stops.indexOf(document.activeElement);
+          e.preventDefault();
+          stops[(at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
+          return;
+        }
+        if (!e.target.dataset.iso) return;
+        var d = parse(e.target.dataset.iso), y = d.getFullYear(), m = d.getMonth(), dd = d.getDate();
+        var to = null;
+        if (k === 'ArrowLeft') to = new Date(y, m, dd - 1);
+        else if (k === 'ArrowRight') to = new Date(y, m, dd + 1);
+        else if (k === 'ArrowUp') to = new Date(y, m, dd - 7);
+        else if (k === 'ArrowDown') to = new Date(y, m, dd + 7);
+        else if (k === 'Home') to = new Date(y, m, dd - (d.getDay() + 6) % 7);
+        else if (k === 'End') to = new Date(y, m, dd + (7 - d.getDay()) % 7);
+        else if (k === 'PageUp' || k === 'PageDown') {
+          var mm = m + (k === 'PageDown' ? 1 : -1) * (e.shiftKey ? 12 : 1);
+          to = new Date(y, mm, Math.min(dd, new Date(y, mm + 1, 0).getDate()));
+        } else if (k === 'Enter' || k === ' ') {
+          e.preventDefault();
+          if (e.target.getAttribute('aria-disabled') !== 'true') choose(d);
+          return;
+        }
+        if (to) { e.preventDefault(); moveTo(to); }
+      });
+      input.addEventListener('change', sync);
+      input.addEventListener('invalid', function (e) { e.preventDefault(); wrap.classList.add('bad'); });
+      sync();
+      pickers.push({ sel: input, btn: btn, wrap: wrap, list: cal, close: function () { close(false); }, sync: sync });
+    })();
+    document.addEventListener('pointerdown', function (e) {
+      pickers.forEach(function (p) { if (!p.list.hidden && !p.list.contains(e.target) && e.target !== p.btn) p.close(); });
+    });
+    window.addEventListener('resize', function () { pickers.forEach(function (p) { p.close(); }); });
+    // A choice left empty: say which, and go to it (before the browser checks the other fields)
+    bfSend.addEventListener('click', function (e) {
+      var missing = pickers.filter(function (p) { return p.sel.required && !p.sel.value; });
+      if (!missing.length) return;
+      e.preventDefault();
+      missing.forEach(function (p) { p.wrap.classList.add('bad'); });
+      bfStatus.textContent = 'Bạn chưa chọn: ' + missing.map(function (p) { return document.getElementById(p.sel.getAttribute('aria-labelledby')).textContent.toLowerCase(); }).join(', ') + '.';
+      bfStatus.classList.add('err');
+      bfStatus.dataset.kind = 'missing';
+      missing[0].btn.focus();
+    });
+    var fitAll = function () { blanks.forEach(fitBlank); growTopic(); pickers.forEach(function (p) { p.sync(); }); };
+    blanks.forEach(function (el) {
+      el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', function () { fitBlank(el); });
+    });
+    fitAll();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAll);
+    var fitTimer = null;
+    window.addEventListener('resize', function () { clearTimeout(fitTimer); fitTimer = setTimeout(fitAll, 120); });
+    bookForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (bfSend.getAttribute('aria-busy') === 'true') return;
+      var data = new URLSearchParams(new FormData(bookForm));
+      data.set('via', 'js');
+      data.set('elapsed', String(Date.now() - started));   // the script ignores forms sent faster than a person can type
+      bfSend.setAttribute('aria-busy', 'true');
+      bfSend.textContent = 'Đang gửi…';
+      bfStatus.textContent = '';
+      bfStatus.classList.remove('err');
+      fetch(bookForm.action, { method: 'POST', body: data })
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (res) {
+          if (!res || !res.ok) throw new Error((res && res.error) || 'not sent');
+          var mentor = bookForm.elements.mentor.value;
+          bookForm.querySelector('.bf-who-line').textContent = mentor && mentor.indexOf('Chưa chắc') !== 0 ? ' với mentor ' + mentor : '';
+          ['mentor', 'topic', 'date', 'slot'].forEach(function (n) { bookForm.elements[n].value = ''; });   // keep who they are for another request
+          bookForm.elements.format.selectedIndex = 0;
+          fitAll();
+          bfBody.hidden = true;
+          bfDone.hidden = false;
+          bfDone.focus();
+        })
+        .catch(function () {
+          bfStatus.textContent = 'Chưa gửi được yêu cầu. Kiểm tra kết nối mạng rồi bấm gửi lại, hoặc nhắn Zalo 0931 175 694.';
+          bfStatus.classList.add('err');
+        })
+        .then(function () {
+          bfSend.removeAttribute('aria-busy');
+          bfSend.textContent = 'Gửi yêu cầu';
+        });
+    });
+    bookForm.querySelector('.bf-again').addEventListener('click', function () {
+      bfDone.hidden = true;
+      bfBody.hidden = false;
+      started = Date.now();
+      document.getElementById('bf-mentor-btn').focus();
     });
   }
 
