@@ -302,7 +302,7 @@ h2 { font-size: clamp(2rem, 4.2vw, 3.6rem); font-weight: 600; line-height: 1.06;
   color: transparent; -webkit-text-stroke: 1.5px rgba(14, 26, 61, .3); white-space: nowrap; }
 .fields-track li::after { content: ""; flex: none; width: .24em; height: .24em; border-radius: 50%; background: var(--ym-orange); }   /* a dot after every word, so both halves match */
 @media (prefers-reduced-motion: no-preference) {
-  .fields.loop .fields-track { animation: fields-slide 90s linear infinite; will-change: transform; }
+  .fields.loop .fields-track { animation: fields-slide calc(var(--words, 16) * 5.6s) linear infinite; will-change: transform; }   /* same speed however many fields */
 }
 @media (hover: hover) { .fields.loop:hover .fields-track { animation-play-state: paused; } }
 @keyframes fields-slide { to { transform: translateX(-50%); } }

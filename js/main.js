@@ -252,6 +252,7 @@
   /* ---------- Fields row: a copy follows the list, so the slow slide (css/site.css) loops without a jump ---------- */
   var fieldsTrack = document.querySelector('.fields-track');
   if (fieldsTrack && fieldsTrack.children.length) {
+    fieldsTrack.style.setProperty('--words', fieldsTrack.children.length);
     Array.prototype.slice.call(fieldsTrack.children).forEach(function (li) {
       var copy = li.cloneNode(true);
       copy.setAttribute('aria-hidden', 'true');
